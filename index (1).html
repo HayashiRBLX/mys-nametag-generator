@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quartermaster | Nametag Generator</title>
+<style>
+  :root { color-scheme: dark; --bg:#101318; --panel:#191e26; --line:#303846; --muted:#9aa5b4; --text:#edf1f6; }
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100vh; background:radial-gradient(ellipse at top,#202936 0,#101318 55%); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  main { width:min(920px, calc(100% - 32px)); margin:48px auto; }
+  header { margin-bottom:26px }
+  .eyebrow { color:#aebdce; letter-spacing:.16em; font-size:11px; font-weight:750 }
+  h1 { margin:7px 0 4px; font-size:clamp(27px,5vw,38px); letter-spacing:-.04em }
+  header p { margin:0; color:var(--muted) }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,.85fr); gap:18px }
+  .panel { background:color-mix(in srgb,var(--panel) 94%,transparent); border:1px solid var(--line); border-radius:16px; padding:22px; box-shadow:0 18px 50px #0003 }
+  label { display:block; font-size:13px; color:#cbd4df; font-weight:650; margin-bottom:8px }
+  input { width:100%; border:1px solid #3a4554; background:#0e1218; color:var(--text); border-radius:10px; padding:13px 14px; font:inherit; outline:none; text-transform:uppercase }
+  input:focus { border-color:#9fb2c8; box-shadow:0 0 0 3px #9fb2c822 }
+  .count { display:flex; justify-content:space-between; gap:10px; color:var(--muted); font-size:12px; margin-top:7px }
+  .preview-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px }
+  .preview-head strong { font-size:14px }
+  .tag { color:#aab6c5; font-size:11px; border:1px solid #3a4554; border-radius:999px; padding:3px 8px }
+  .canvas-wrap { border:1px solid #3a4554; border-radius:12px; overflow:hidden; padding:22px 12px; background-color:#f8fafc; background-image:linear-gradient(45deg,#e3e7ed 25%,transparent 25%),linear-gradient(-45deg,#e3e7ed 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e3e7ed 75%),linear-gradient(-45deg,transparent 75%,#e3e7ed 75%); background-size:20px 20px; background-position:0 0,0 10px,10px -10px,-10px 0 }
+  canvas { display:block; width:min(100%,570px); height:auto; margin:auto; image-rendering:pixelated; image-rendering:crisp-edges }
+  .dimensions { color:#aab6c5; font-size:11px; margin-top:9px; text-align:center }
+  .download { width:100%; border:0; border-radius:10px; padding:13px 16px; margin-top:15px; color:#111820; background:#e2eaf3; font:750 14px system-ui; cursor:pointer; transition:transform .12s,background .12s }
+  .download:hover { background:white; transform:translateY(-1px) }
+  .download:disabled { opacity:.45; cursor:not-allowed; transform:none }
+  .note { margin:13px 0 0; color:var(--muted); font-size:12px }
+  footer { margin-top:18px; color:#758191; font-size:11px; text-align:center }
+  @media(max-width:700px){ main{margin:28px auto}.layout{grid-template-columns:1fr}.panel{padding:18px} }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">QUARTERMASTER TOOLS</div>
+    <h1>Nametag Generator</h1>
+    <p>Enter a name and export a tiny, template-ready transparent PNG.</p>
+  </header>
+  <div class="layout">
+    <section class="panel">
+      <label for="name">Personnel name</label>
+      <input id="name" maxlength="10" autocomplete="off" spellcheck="false" value="KYLO" placeholder="TYPE A NAME" aria-describedby="count">
+      <div class="count" id="count"><span id="fit-status">Maximum 10 characters · A–Z, 0–9, periods and spaces</span><span id="counter">4 / 10</span></div>
+      <p class="note">The image is drawn directly at 38 × 5 pixels. Standard characters are 3 pixels wide, except M and N which are 4. Periods and spaces are supported.</p>
+    </section>
+    <section class="panel">
+      <div class="preview-head"><strong>Live preview</strong><span class="tag">TRANSPARENT PNG</span></div>
+      <div class="canvas-wrap"><canvas id="preview" width="38" height="5" aria-label="Generated 38 by 5 pixel nametag preview"></canvas></div>
+      <div class="dimensions" id="dimensions">Actual export dimensions: 38 × 5 pixels</div>
+      <button class="download" id="download">Download 38 × 5 PNG</button>
+      <p class="note">The checkerboard only indicates transparency; it is not included in the downloaded image.</p>
+    </section>
+  </div>
+  <footer>Quartermaster Nametag Generator · Browser-based prototype</footer>
+</main>
+<script>
+// Every glyph below is exactly 5 rows tall.
+// A has no middle crossbar. I is a plain vertical stroke with no top/bottom bars.
+const FONT = {
+'.':['0','0','0','0','1'],
+A:['010','101','101','101','101'], B:['110','101','110','101','110'],
+C:['011','100','100','100','011'], D:['110','101','101','101','110'],
+E:['111','100','110','100','111'], F:['111','100','110','100','100'],
+G:['011','100','101','101','011'], H:['101','101','111','101','101'],
+I:['010','010','010','010','010'], J:['001','001','001','101','010'],
+K:['101','101','110','110','101'], L:['100','100','100','100','111'],
+M:['1001','1111','1011','1001','1001'], N:['1001','1101','1011','1001','1001'],
+O:['010','101','101','101','010'], P:['110','101','101','110','100'],
+Q:['010','101','101','111','011'], R:['110','101','101','110','101'],
+S:['011','100','010','001','110'], T:['111','010','010','010','010'],
+U:['101','101','101','101','010'], V:['101','101','101','010','010'],
+W:['101','101','111','111','101'], X:['101','101','010','101','101'],
+Y:['101','101','010','010','010'], Z:['111','001','010','100','111'],
+'0':['111','101','101','101','111'], '1':['010','110','010','010','111'],
+'2':['110','001','010','100','111'], '3':['110','001','010','001','110'],
+'4':['101','101','111','001','001'], '5':['111','100','110','001','110'],
+'6':['011','100','110','101','010'], '7':['111','001','010','010','010'],
+'8':['010','101','010','101','010'], '9':['010','101','101','011','110']
+};
+const input=document.getElementById('name');
+const canvas=document.getElementById('preview');
+const ctx=canvas.getContext('2d');
+const counter=document.getElementById('counter');
+const fitStatus=document.getElementById('fit-status');
+const downloadButton=document.getElementById('download');
+const CANVAS_W=38, CANVAS_H=5;
+
+function render(){
+  const text=input.value.toUpperCase().replace(/[^A-Z0-9. ]/g,'').replace(/ +/g,' ').slice(0,10);
+  if(input.value!==text) input.value=text;
+  counter.textContent=`${text.length} / 10`;
+  ctx.clearRect(0,0,CANVAS_W,CANVAS_H);
+  if(!text){
+    fitStatus.textContent='Maximum 10 characters · A–Z, 0–9, periods and spaces';
+    downloadButton.disabled=true;
+    return;
+  }
+
+  const widths=[...text].map(ch=>ch===' '?2:FONT[ch][0].length);
+  const glyphTotal=widths.reduce((a,b)=>a+b,0);
+  const gap=(glyphTotal+text.length-1<=CANVAS_W)?1:0;
+  const totalW=glyphTotal+(text.length-1)*gap;
+  const fits=totalW<=CANVAS_W;
+
+  fitStatus.textContent=fits?'Fits within 38-pixel width':`Too wide: ${totalW} pixels (maximum 38)`;
+  fitStatus.style.color=fits?'':'#ff9b9b';
+  downloadButton.disabled=!fits;
+  if(!fits) return;
+
+  let xPos=Math.floor((CANVAS_W-totalW)/2);
+  ctx.fillStyle='#000000';
+  for(let i=0;i<text.length;i++){
+    const glyph=FONT[text[i]];
+    if(glyph){
+      for(let y=0;y<CANVAS_H;y++){
+        for(let x=0;x<glyph[y].length;x++){
+          if(glyph[y][x]==='1') ctx.fillRect(xPos+x,y,1,1);
+        }
+      }
+    }
+    xPos+=widths[i]+gap;
+  }
+}
+input.addEventListener('input',render);
+downloadButton.addEventListener('click',()=>{
+  if(downloadButton.disabled) return;
+  const text=input.value || 'nametag';
+  const a=document.createElement('a');
+  a.download=`${text.toLowerCase()}_nametag_38x5.png`;
+  a.href=canvas.toDataURL('image/png');
+  a.click();
+});
+render();
+</script>
+</body>
+</html>
